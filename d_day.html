@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>교사용 학사일정 D-Day 캘린더</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans KR', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 스크롤바 커스텀 (날짜 칸 내부 일정 스크롤 시 깔끔하게 유지) */
+        .cell-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .cell-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .cell-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .cell-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50/70 text-slate-800 font-sans min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- 상단 헤더: 연/월 표시 및 월 이동 네비게이션 -->
+    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
+            <!-- 좌측 타이틀 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 shadow-2xs">
+                    <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">학사일정 D-Day 캘린더</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">날짜 칸을 클릭하여 학사일정을 등록하고 실시간 카운트다운을 확인하세요</p>
+                </div>
+            </div>
+
+            <!-- 중앙 연/월 이동 컨트롤 -->
+            <div class="flex items-center gap-2 sm:gap-4 bg-slate-100/80 px-2 py-1.5 rounded-2xl border border-slate-200/60">
+                <button id="prevMonthBtn" class="p-2 rounded-xl text-slate-600 hover:bg-white hover:text-indigo-600 hover:shadow-2xs transition" aria-label="이전 달">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <h2 id="currentMonthLabel" class="text-base sm:text-xl font-bold text-slate-900 min-w-[115px] sm:min-w-[140px] text-center select-none">
+                    2026년 12월
+                </h2>
+                <button id="nextMonthBtn" class="p-2 rounded-xl text-slate-600 hover:bg-white hover:text-indigo-600 hover:shadow-2xs transition" aria-label="다음 달">
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- 우측 오늘 이동 및 KST 시계 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div id="kstClock" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-600 font-mono">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>KST 00:00:00</span>
+                </div>
+                <button id="todayBtn" class="px-3.5 py-2 text-xs sm:text-sm font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition border border-indigo-100">
+                    오늘
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 캘린더 컨테이너 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col">
+        <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden flex-1 flex flex-col">
+            
+            <!-- 요일 헤더 (일 ~ 토) -->
+            <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50/70 text-center py-3 text-xs sm:text-sm font-bold">
+                <div class="text-rose-500">일</div>
+                <div class="text-slate-600">월</div>
+                <div class="text-slate-600">화</div>
+                <div class="text-slate-600">수</div>
+                <div class="text-slate-600">목</div>
+                <div class="text-slate-600">금</div>
+                <div class="text-sky-600">토</div>
+            </div>
+
+            <!-- 월간 달력 그리드 -->
+            <div id="calendarGrid" class="grid grid-cols-7 flex-1 auto-rows-fr">
+                <!-- 자바스크립트에서 날짜 셀 및 실시간 타이머 카드 동적 렌더링 -->
+            </div>
+        </div>
+    </main>
+
+    <!-- 일정 등록 및 수정/삭제 모달 -->
+    <div id="eventModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-xl border border-slate-100 transition-all">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="calendar-plus" class="w-5 h-5"></i>
+                    </div>
+                    <h3 id="modalTitle" class="text-lg font-bold text-slate-900">학사일정 등록</h3>
+                </div>
+                <button type="button" onclick="closeEventModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="eventForm" class="space-y-4">
+                <input type="hidden" id="eventId">
+
+                <!-- 일정명 -->
+                <div>
+                    <label for="eventTitle" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        일정명 <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text" id="eventTitle" required placeholder="예: 2학기 기말고사, 졸업사정회, 개학식"
+                        class="w-full px-4 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                </div>
+
+                <!-- 일정 날짜 & 일정 시작 시간 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="eventDate" class="block text-xs font-bold text-slate-700 mb-1.5">
+                            일정 날짜 <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="date" id="eventDate" required
+                            class="w-full px-3.5 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                    </div>
+                    <div>
+                        <label for="eventTime" class="block text-xs font-bold text-slate-700 mb-1.5">
+                            일정 시작 시간 <span class="text-rose-500">*</span>
+                        </label>
+                        <input type="time" id="eventTime" required value="09:00"
+                            class="w-full px-3.5 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition">
+                    </div>
+                </div>
+
+                <!-- 파스텔 색상 테마 선택 -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">카드 색상 테마</label>
+                    <div class="grid grid-cols-4 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="eventColor" value="indigo" class="peer sr-only" checked>
+                            <div class="py-2 text-center text-xs font-semibold rounded-xl bg-indigo-50/70 text-indigo-700 border border-indigo-200/70 peer-checked:ring-2 peer-checked:ring-indigo-500 transition">
+                                학사/시험
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="eventColor" value="rose" class="peer sr-only">
+                            <div class="py-2 text-center text-xs font-semibold rounded-xl bg-rose-50/70 text-rose-700 border border-rose-200/70 peer-checked:ring-2 peer-checked:ring-rose-500 transition">
+                                중요/마감
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="eventColor" value="emerald" class="peer sr-only">
+                            <div class="py-2 text-center text-xs font-semibold rounded-xl bg-emerald-50/70 text-emerald-700 border border-emerald-200/70 peer-checked:ring-2 peer-checked:ring-emerald-500 transition">
+                                행사/체험
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="eventColor" value="amber" class="peer sr-only">
+                            <div class="py-2 text-center text-xs font-semibold rounded-xl bg-amber-50/70 text-amber-700 border border-amber-200/70 peer-checked:ring-2 peer-checked:ring-amber-500 transition">
+                                회의/연수
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 일정 설명 (선택 사항) -->
+                <div>
+                    <label for="eventDesc" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        일정 설명 <span class="text-slate-400 font-normal">(선택 사항)</span>
+                    </label>
+                    <textarea id="eventDesc" rows="3" placeholder="대상 학년, 장소, 준비사항 등 메모를 입력하세요."
+                        class="w-full px-4 py-2.5 text-sm bg-slate-50/50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition resize-none"></textarea>
+                </div>
+
+                <!-- 하단 버튼 영역 (수정 시 삭제 버튼 노출) -->
+                <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+                    <button type="button" id="deleteEventBtn" onclick="handleDeleteEvent()"
+                        class="hidden items-center gap-1.5 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>삭제</span>
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" onclick="closeEventModal()"
+                            class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                            취소
+                        </button>
+                        <button type="submit"
+                            class="px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm shadow-indigo-500/20 transition">
+                            저장하기
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 커스텀 토스트 메시지 (alert 대체) -->
+    <div id="toastBox" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // =========================================================================
+        // 1. 상태 관리 및 한국 표준시(KST) 기준 유틸리티
+        // =========================================================================
+        const STORAGE_KEY = 'teacher_academic_dday_calendar_v1';
+
+        /**
+         * 현재 시각을 한국 표준시(KST, UTC+9) 기준 Date 객체로 반환
+         * 사용자의 로컬 PC 시간대가 다르더라도 정확히 한국 시간 기준으로 계산
+         */
+        function getNowKST() {
+            const now = new Date();
+            const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+            return new Date(utcMs + (9 * 3600000));
+        }
+
+        /**
+         * YYYY-MM-DD 및 HH:MM 문자열을 KST 기준 타임스탬프(ms)로 변환
+         */
+        function parseKSTTimestamp(dateStr, timeStr) {
+            const safeTime = timeStr || '09:00';
+            return new Date(`${dateStr}T${safeTime}:00+09:00`).getTime();
+        }
+
+        function formatDateISO(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function shiftDays(dateObj, days) {
+            const copy = new Date(dateObj);
+            copy.setDate(copy.getDate() + days);
+            return copy;
+        }
+
+        // 초기 상태 설정
+        const initialKST = getNowKST();
+        let viewYear = initialKST.getFullYear();
+        let viewMonth = initialKST.getMonth();
+
+        // 초기 접속 시 교사용 예시 학사일정 제공 (저장된 데이터가 없을 때만)
+        function createDefaultEvents() {
+            const base = getNowKST();
+            const d1 = formatDateISO(shiftDays(base, 5));
+            const d2 = formatDateISO(base);
+            const futureHour = String((base.getHours() + 3) % 24).padStart(2, '0');
+            const isNextDay = (base.getHours() + 3) >= 24;
+            const d2Date = isNextDay ? formatDateISO(shiftDays(base, 1)) : d2;
+
+            return [
+                {
+                    id: 'sample-1',
+                    title: '기말고사',
+                    date: d1,
+                    time: '09:00',
+                    color: 'indigo',
+                    description: '1교시 국어, 2교시 수학 지필평가 실시'
+                },
+                {
+                    id: 'sample-2',
+                    title: '교직원 학사협의회',
+                    date: d2Date,
+                    time: `${futureHour}:00`,
+                    color: 'amber',
+                    description: '본관 2층 대회의실, 학기말 성적 처리 안내'
+                }
+            ];
+        }
+
+        let events = loadEvents();
+
+        function loadEvents() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : createDefaultEvents();
+            } catch (err) {
+                console.error('일정 로드 오류:', err);
+                return createDefaultEvents();
+            }
+        }
+
+        function saveEvents() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+            } catch (err) {
+                console.error('일정 저장 오류:', err);
+            }
+        }
+
+        function showToast(message) {
+            const box = document.getElementById('toastBox');
+            const el = document.createElement('div');
+            el.className = 'bg-slate-800 text-white text-xs sm:text-sm font-medium px-4 py-3 rounded-2xl shadow-lg flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2';
+            el.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>${message}</span>`;
+            box.appendChild(el);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                el.classList.remove('opacity-0', 'translate-y-2');
+            });
+
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 2500);
+        }
+
+        // =========================================================================
+        // 2. 핵심 기능: 실시간 D-Day 타이머 계산 엔진
+        // =========================================================================
+        /**
+         * 요구사항 3번 세부 작동 방식 구현:
+         * - 24시간 이상 남았을 경우: D-N + "X일 X시간 X분 남음"
+         * - 24시간 미만 남았을 경우: D-Day(또는 D-1) + "X시간 X분 X초 남음"
+         * - 일정 시작 시각 도달 시 (시작 후 1시간 이내 진행중 상태): "D-Day" / "일정 진행 중"
+         * - 일정 시작 시간이 지나면: "종료" / "완료됨"
+         */
+        function calculateTimerState(dateStr, timeStr, nowMs) {
+            const targetMs = parseKSTTimestamp(dateStr, timeStr);
+            const diffMs = targetMs - nowMs;
+
+            // 1) 일정 시작 시간이 지난 경우
+            if (diffMs <= 0) {
+                // 시작 시각 정각~1분 이내는 D-Day 시작 순간으로 강조 표시
+                if (diffMs > -60000) {
+                    return {
+                        status: 'active',
+                        badgeText: 'D-Day',
+                        countdownText: '지금 시작됨'
+                    };
+                }
+                return {
+                    status: 'completed',
+                    badgeText: '종료',
+                    countdownText: '일정 완료됨'
+                };
+            }
+
+            const totalSeconds = Math.floor(diffMs / 1000);
+            const totalHours = Math.floor(totalSeconds / 3600);
+            const days = Math.floor(totalHours / 24);
+            const hours = totalHours % 24;
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+
+            // 캘린더 날짜 기준 D-Day 숫자 계산 (자정 기준 일수 차이)
+            const nowKST = new Date(nowMs);
+            const todayMidnightMs = parseKSTTimestamp(formatDateISO(nowKST), '00:00');
+            const targetMidnightMs = parseKSTTimestamp(dateStr, '00:00');
+            const calendarDayDiff = Math.round((targetMidnightMs - todayMidnightMs) / (1000 * 60 * 60 * 24));
+
+            const badgeText = calendarDayDiff === 0 ? 'D-Day' : `D-${calendarDayDiff}`;
+
+            // 2) 24시간 이상 남았을 경우: 남은 일수, 시간, 분 표시
+            if (totalHours >= 24) {
+                return {
+                    status: 'upcoming',
+                    badgeText,
+                    countdownText: `${days}일 ${hours}시간 ${minutes}분 남음`
+                };
+            }
+
+            // 3) 24시간 미만 남았을 경우: 남은 시간, 분, 초 표시
+            return {
+                status: 'urgent',
+                badgeText,
+                countdownText: `${hours}시간 ${minutes}분 ${seconds}초 남음`
+            };
+        }
+
+        // 카드 색상 스타일 반환
+        function getCardColorClasses(color, timerStatus) {
+            if (timerStatus === 'completed') {
+                return {
+                    card: 'bg-slate-100/80 border-slate-200/80 text-slate-500',
+                    badge: 'bg-slate-200 text-slate-600',
+                    timeText: 'text-slate-400'
+                };
+            }
+            if (timerStatus === 'urgent' || timerStatus === 'active') {
+                return {
+                    card: 'bg-rose-50/90 border-rose-200 text-rose-950 hover:bg-rose-100/80',
+                    badge: 'bg-rose-600 text-white',
+                    timeText: 'text-rose-600 font-bold'
+                };
+            }
+
+            const palettes = {
+                indigo: {
+                    card: 'bg-indigo-50/85 border-indigo-200/80 text-indigo-950 hover:bg-indigo-100/80',
+                    badge: 'bg-indigo-600 text-white',
+                    timeText: 'text-indigo-700'
+                },
+                rose: {
+                    card: 'bg-rose-50/85 border-rose-200/80 text-rose-950 hover:bg-rose-100/80',
+                    badge: 'bg-rose-500 text-white',
+                    timeText: 'text-rose-700'
+                },
+                emerald: {
+                    card: 'bg-emerald-50/85 border-emerald-200/80 text-emerald-950 hover:bg-emerald-100/80',
+                    badge: 'bg-emerald-600 text-white',
+                    timeText: 'text-emerald-700'
+                },
+                amber: {
+                    card: 'bg-amber-50/85 border-amber-200/80 text-amber-950 hover:bg-amber-100/80',
+                    badge: 'bg-amber-500 text-white',
+                    timeText: 'text-amber-700'
+                }
+            };
+            return palettes[color] || palettes.indigo;
+        }
+
+        // =========================================================================
+        // 3. 월간 캘린더 렌더링 및 1초 단위 실시간 타이머 업데이트
+        // =========================================================================
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            const label = document.getElementById('currentMonthLabel');
+            grid.innerHTML = '';
+
+            label.textContent = `${viewYear}년 ${viewMonth + 1}월`;
+
+            const firstDayIndex = new Date(viewYear, viewMonth, 1).getDay();
+            const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+            const daysInPrevMonth = new Date(viewYear, viewMonth, 0).getDate();
+
+            const nowKST = getNowKST();
+            const todayStr = formatDateISO(nowKST);
+            const nowMs = nowKST.getTime();
+
+            // 5주(35칸) 또는 6주(42칸) 계산
+            const totalCells = (firstDayIndex + daysInMonth > 35) ? 42 : 35;
+
+            for (let i = 0; i < totalCells; i++) {
+                let dayNumber = 0;
+                let cellDateStr = '';
+                let isCurrentMonth = true;
+
+                if (i < firstDayIndex) {
+                    dayNumber = daysInPrevMonth - firstDayIndex + i + 1;
+                    cellDateStr = formatDateISO(new Date(viewYear, viewMonth - 1, dayNumber));
+                    isCurrentMonth = false;
+                } else if (i >= firstDayIndex + daysInMonth) {
+                    dayNumber = i - (firstDayIndex + daysInMonth) + 1;
+                    cellDateStr = formatDateISO(new Date(viewYear, viewMonth + 1, dayNumber));
+                    isCurrentMonth = false;
+                } else {
+                    dayNumber = i - firstDayIndex + 1;
+                    cellDateStr = formatDateISO(new Date(viewYear, viewMonth, dayNumber));
+                }
+
+                const isToday = cellDateStr === todayStr;
+                const dayOfWeek = i % 7;
+
+                // 해당 날짜의 일정 목록 (시작 시간 오름차순 정렬)
+                const dayEvents = events
+                    .filter(evt => evt.date === cellDateStr)
+                    .sort((a, b) => a.time.localeCompare(b.time));
+
+                // 날짜 셀 컨테이너 생성 (충분한 높이 확보)
+                const cell = document.createElement('div');
+                cell.className = `min-h-[125px] sm:min-h-[155px] p-1.5 sm:p-2 border-b border-r border-slate-100 flex flex-col transition-colors cursor-pointer group
+                    ${isCurrentMonth ? 'bg-white hover:bg-slate-50/70' : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/50'}
+                    ${isToday ? 'ring-2 ring-inset ring-indigo-500 bg-indigo-50/20' : ''}`;
+
+                // 날짜 칸 클릭 시 해당 날짜로 일정 등록 모달 오픈
+                cell.addEventListener('click', (e) => {
+                    if (e.target.closest('.schedule-card')) return;
+                    openCreateModal(cellDateStr);
+                });
+
+                // 날짜 숫자 색상
+                let dayTextColor = isCurrentMonth ? 'text-slate-700' : 'text-slate-400';
+                if (isCurrentMonth && dayOfWeek === 0) dayTextColor = 'text-rose-500';
+                if (isCurrentMonth && dayOfWeek === 6) dayTextColor = 'text-sky-600';
+
+                // 셀 상단: 날짜 번호 + 오늘 배지 + 호버 시 추가 아이콘
+                const topRow = document.createElement('div');
+                topRow.className = 'flex items-center justify-between mb-1.5 px-0.5';
+                topRow.innerHTML = `
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs sm:text-sm font-bold w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full
+                            ${isToday ? 'bg-indigo-600 text-white shadow-xs' : dayTextColor}">
+                            ${dayNumber}
+                        </span>
+                        ${isToday ? '<span class="hidden sm:inline-block text-[10px] font-bold text-indigo-600 bg-indigo-100/80 px-1.5 py-0.5 rounded-md">오늘</span>' : ''}
+                    </div>
+                    <span class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-indigo-600 transition p-0.5" title="일정 추가">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    </span>
+                `;
+                cell.appendChild(topRow);
+
+                // 셀 내부 일정 리스트 영역 (다중 일정 독립 표시)
+                const listContainer = document.createElement('div');
+                listContainer.className = 'space-y-1.5 flex-1 overflow-y-auto cell-scroll pr-0.5';
+
+                dayEvents.forEach(evt => {
+                    const timer = calculateTimerState(evt.date, evt.time, nowMs);
+                    const styles = getCardColorClasses(evt.color, timer.status);
+
+                    const card = document.createElement('div');
+                    card.className = `schedule-card p-1.5 sm:p-2 rounded-xl border transition shadow-2xs cursor-pointer ${styles.card}`;
+                    card.dataset.eventId = evt.id;
+
+                    // 이미 등록된 일정 클릭 시 수정/삭제 모달 열기
+                    card.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openEditModal(evt.id);
+                    });
+
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-1 mb-0.5">
+                            <span class="text-[11px] sm:text-xs font-bold truncate leading-tight" title="${evt.title}">
+                                ${evt.title}
+                            </span>
+                            <span data-role="badge" class="shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md leading-none ${styles.badge}">
+                                ${timer.badgeText}
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between gap-1 text-[10px] text-slate-500 mb-0.5">
+                            <span>${evt.time}</span>
+                            ${evt.description ? '<i data-lucide="file-text" class="w-2.5 h-2.5 opacity-60"></i>' : ''}
+                        </div>
+                        <div data-role="countdown" class="text-[10px] sm:text-[11px] font-semibold tracking-tight leading-tight ${styles.timeText}">
+                            ${timer.countdownText}
+                        </div>
+                    `;
+
+                    listContainer.appendChild(card);
+                });
+
+                cell.appendChild(listContainer);
+                grid.appendChild(cell);
+            }
+
+            lucide.createIcons();
+        }
+
+        /**
+         * 1초마다 DOM 전체를 재렌더링하지 않고 각 일정 카드의 타이머 텍스트와 상태만 정밀 갱신
+         * (모달 조작이나 스크롤 위치가 방해받지 않도록 최적화)
+         */
+        function updateLiveTimers() {
+            const nowKST = getNowKST();
+            const nowMs = nowKST.getTime();
+
+            // 상단 KST 실시간 시계 업데이트
+            const clockEl = document.getElementById('kstClock');
+            if (clockEl) {
+                const hh = String(nowKST.getHours()).padStart(2, '0');
+                const mm = String(nowKST.getMinutes()).padStart(2, '0');
+                const ss = String(nowKST.getSeconds()).padStart(2, '0');
+                clockEl.querySelector('span:last-child').textContent = `KST ${hh}:${mm}:${ss}`;
+            }
+
+            // 화면에 표시된 모든 일정 카드의 타이머 갱신
+            const cards = document.querySelectorAll('.schedule-card');
+            cards.forEach(card => {
+                const eventId = card.dataset.eventId;
+                const evt = events.find(item => item.id === eventId);
+                if (!evt) return;
+
+                const timer = calculateTimerState(evt.date, evt.time, nowMs);
+                const styles = getCardColorClasses(evt.color, timer.status);
+
+                const badgeEl = card.querySelector('[data-role="badge"]');
+                const countdownEl = card.querySelector('[data-role="countdown"]');
+
+                if (badgeEl && badgeEl.textContent.trim() !== timer.badgeText) {
+                    badgeEl.textContent = timer.badgeText;
+                    badgeEl.className = `shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md leading-none ${styles.badge}`;
+                }
+
+                if (countdownEl && countdownEl.textContent.trim() !== timer.countdownText) {
+                    countdownEl.textContent = timer.countdownText;
+                    countdownEl.className = `text-[10px] sm:text-[11px] font-semibold tracking-tight leading-tight ${styles.timeText}`;
+                }
+            });
+        }
+
+        // =========================================================================
+        // 4. 학사일정 등록 / 수정 / 삭제 모달 제어
+        // =========================================================================
+        function openCreateModal(dateStr) {
+            document.getElementById('modalTitle').textContent = '학사일정 등록';
+            document.getElementById('eventId').value = '';
+            document.getElementById('eventTitle').value = '';
+            document.getElementById('eventDate').value = dateStr;
+            document.getElementById('eventTime').value = '09:00';
+            document.getElementById('eventDesc').value = '';
+            document.querySelector('input[name="eventColor"][value="indigo"]').checked = true;
+
+            // 등록 모드에서는 삭제 버튼 숨김
+            const delBtn = document.getElementById('deleteEventBtn');
+            delBtn.classList.add('hidden');
+            delBtn.classList.remove('flex');
+
+            const modal = document.getElementById('eventModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('eventTitle').focus(), 50);
+        }
+
+        function openEditModal(eventId) {
+            const evt = events.find(item => item.id === eventId);
+            if (!evt) return;
+
+            document.getElementById('modalTitle').textContent = '학사일정 수정';
+            document.getElementById('eventId').value = evt.id;
+            document.getElementById('eventTitle').value = evt.title;
+            document.getElementById('eventDate').value = evt.date;
+            document.getElementById('eventTime').value = evt.time;
+            document.getElementById('eventDesc').value = evt.description || '';
+
+            const colorRadio = document.querySelector(`input[name="eventColor"][value="${evt.color || 'indigo'}"]`);
+            if (colorRadio) colorRadio.checked = true;
+
+            // 수정 모드에서는 삭제 버튼 표시
+            const delBtn = document.getElementById('deleteEventBtn');
+            delBtn.classList.remove('hidden');
+            delBtn.classList.add('flex');
+
+            const modal = document.getElementById('eventModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeEventModal() {
+            const modal = document.getElementById('eventModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 저장 (등록 및 수정 처리)
+        document.getElementById('eventForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const id = document.getElementById('eventId').value;
+            const title = document.getElementById('eventTitle').value.trim();
+            const date = document.getElementById('eventDate').value;
+            const time = document.getElementById('eventTime').value;
+            const color = document.querySelector('input[name="eventColor"]:checked').value;
+            const description = document.getElementById('eventDesc').value.trim();
+
+            if (!title || !date || !time) return;
+
+            if (id) {
+                // 기존 일정 수정
+                const index = events.findIndex(item => item.id === id);
+                if (index !== -1) {
+                    events[index] = { id, title, date, time, color, description };
+                    showToast('학사일정이 수정되었습니다.');
+                }
+            } else {
+                // 새 일정 등록
+                events.push({
+                    id: 'evt-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+                    title,
+                    date,
+                    time,
+                    color,
+                    description
+                });
+                showToast('새 학사일정과 실시간 타이머가 등록되었습니다.');
+            }
+
+            // 등록/수정한 날짜의 달로 캘린더 이동
+            const [y, m] = date.split('-').map(Number);
+            viewYear = y;
+            viewMonth = m - 1;
+
+            saveEvents();
+            closeEventModal();
+            renderCalendar();
+        });
+
+        // 일정 삭제
+        function handleDeleteEvent() {
+            const id = document.getElementById('eventId').value;
+            if (!id) return;
+
+            events = events.filter(item => item.id !== id);
+            saveEvents();
+            closeEventModal();
+            renderCalendar();
+            showToast('학사일정이 삭제되었습니다.');
+        }
+
+        // 모달 바깥 영역 클릭 시 닫기 & ESC 키 지원
+        document.getElementById('eventModal').addEventListener('click', (e) => {
+            if (e.target.id === 'eventModal') closeEventModal();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeEventModal();
+        });
+
+        // =========================================================================
+        // 5. 월 이동 네비게이션 및 초기화
+        // =========================================================================
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+            viewMonth--;
+            if (viewMonth < 0) {
+                viewMonth = 11;
+                viewYear--;
+            }
+            renderCalendar();
+        });
+
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+            viewMonth++;
+            if (viewMonth > 11) {
+                viewMonth = 0;
+                viewYear++;
+            }
+            renderCalendar();
+        });
+
+        document.getElementById('todayBtn').addEventListener('click', () => {
+            const now = getNowKST();
+            viewYear = now.getFullYear();
+            viewMonth = now.getMonth();
+            renderCalendar();
+        });
+
+        // 앱 시작 시 렌더링 및 1초(1000ms) 간격 실시간 타이머 가동
+        window.addEventListener('DOMContentLoaded', () => {
+            renderCalendar();
+            updateLiveTimers();
+            setInterval(updateLiveTimers, 1000);
+        });
+    </script>
+</body>
+</html>
